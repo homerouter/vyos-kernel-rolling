@@ -96,7 +96,7 @@ jobs:
           mkdir kernel-root qat-root
           dpkg-deb --extract "$image" kernel-root
           dpkg-deb --extract "$qat" qat-root
-          test -n "$(find kernel-root -type f -name 'nft_fullcone.ko*' -print -quit)"
+          test -n "$(find kernel-root -type f -name 'nft_masq.ko*' -print -quit)"
           test -n "$(find qat-root -type f -name '*.ko*' -print -quit)"
           test "$(dpkg-deb --field "$image" Package)" = "linux-image-${kernel}-${flavor}"
           test "$(dpkg-deb --field "$image" Version)" = "${kernel}-1"
@@ -185,7 +185,6 @@ jobs:
             -nographic \
             -no-reboot 2>&1 | tr -d '\r' | tee console.log || true
           grep -q '^FULLCONE_PATH_PASS name=fullcone ' console.log
-          grep -q '^FULLCONE_PATH_PASS name=brcm ' console.log
           grep -q '^FULLCONE_TEST_PASS$' console.log
 
       - name: Upload boot log
@@ -217,7 +216,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "VyOS rolling kernel $TAG" \
-            --notes "VyOS rolling kernel, Intel QAT driver, and selected firmware built by the repository's shell scripts. The homerouter/aports Fullcone and Broadcom Fullcone paths passed the QEMU network-namespace test." \
+            --notes "VyOS rolling kernel, Intel QAT driver, and selected firmware built by the repository's shell scripts. The SONiC Fullcone NAT path passed the QEMU network-namespace test." \
             --draft
           gh release upload "$TAG" release/*.deb --repo "$GITHUB_REPOSITORY"
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \

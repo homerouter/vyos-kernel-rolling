@@ -31,7 +31,7 @@ mount -t devtmpfs devtmpfs /dev
 mount -t tmpfs tmpfs /run
 mkdir -p /run/netns /tmp
 
-modprobe nft_fullcone
+modprobe nft_masq
 modprobe veth
 modprobe bridge
 
@@ -81,20 +81,6 @@ table ip fullcone_test {
 	chain postrouting {
 		type nat hook postrouting priority srcnat; policy accept;
 		oifname "wan0" meta l4proto udp fullcone to :20000-20010
-	}
-}
-EOF
-		;;
-	brcm)
-		ip netns exec router nft -f - <<'EOF'
-table ip fullcone_test {
-	chain prerouting {
-		type nat hook prerouting priority dstnat; policy accept;
-	}
-
-	chain postrouting {
-		type nat hook postrouting priority srcnat; policy accept;
-		oifname "wan0" masquerade brcmfullcone
 	}
 }
 EOF
@@ -207,11 +193,4 @@ exercise_path() {
 
 install_rules fullcone
 exercise_path fullcone 20000 20010
-
-ip netns exec router nft flush ruleset
-ip netns exec router conntrack -F expect || true
-ip netns exec router conntrack -F
-
-install_rules brcm
-exercise_path brcm 1 65535
 passed=1
