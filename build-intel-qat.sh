@@ -14,6 +14,7 @@ fi
 . ${KERNEL_VAR_FILE}
 
 url="https://packages.vyos.net/source-mirror/QAT.L.4.28.0-00004.tar.gz"
+sha256="0ac77429774c6571cff48cc6ddb0d1a44b2696612ddc89e9f5c563d0350eb716"
 
 cd ${CWD}
 
@@ -28,10 +29,8 @@ DRIVER_VERSION_EXTRA="-0"
 if [ -e ${DRIVER_FILE} ]; then
     rm -f ${DRIVER_FILE}
 fi
-curl -L -o ${DRIVER_FILE} ${url}
-if [ "$?" -ne "0" ]; then
-    exit 1
-fi
+curl -fL --retry 3 -o ${DRIVER_FILE} ${url}
+echo "${sha256}  ${DRIVER_FILE}" | sha256sum --check -
 
 # Unpack archive
 if [ -d ${DRIVER_DIR} ]; then
