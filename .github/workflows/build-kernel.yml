@@ -15,13 +15,18 @@ concurrency:
 # in this repository when rolling moved to kernel 6.18.65, whose perf
 # jitdump strlcpy() call does not build on bookworm glibc 2.36 (fixed by
 # patches/kernel/0006-*, copied from vyos-build). Bump VYOS_BUILD_SHA,
-# KERNEL_VERSION, LINUX_FIRMWARE_COMMIT and the container digest together
+# KERNEL_VERSION, KERNEL_REVISION, LINUX_FIRMWARE_COMMIT and the container
+# digest together
 # in one commit; the build asserts the first three still match
 # data/defaults.toml and package.toml at VYOS_BUILD_SHA. Keep
 # homerouter/vyos-build-action pinned to the same baseline.
 env:
   VYOS_BUILD_SHA: bf73ac884cee60ae5ac6aade30a2c1cf329037b2
   KERNEL_VERSION: 6.18.68
+  # VyOS internal revision in the kernel release string (6.18.68-1-vyos),
+  # added upstream 2026-11-07; package names must match the official ones
+  # or the ISO build installs both kernels and fails in initramfs hooks.
+  KERNEL_REVISION: "1"
   KERNEL_FLAVOR: vyos
   LINUX_FIRMWARE_COMMIT: "20260916"
 
@@ -67,6 +72,7 @@ jobs:
           firmware=$LINUX_FIRMWARE_COMMIT
           # Fail loudly instead of silently following upstream drift.
           test "$(sed -n 's/^kernel_version = "\([^"]*\)"/\1/p' ../vyos-build/data/defaults.toml)" = "$kernel"
+          test "$(sed -n 's/^kernel_revision = "\([^"]*\)"/\1/p' ../vyos-build/data/defaults.toml)" = "$KERNEL_REVISION"
           test "$(sed -n 's/^kernel_flavor = "\([^"]*\)"/\1/p' ../vyos-build/data/defaults.toml)" = "$KERNEL_FLAVOR"
           test "$(awk '
             $0 == "name = \"linux-firmware\"" { found=1; next }
@@ -89,7 +95,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # KERNEL_FLAVOR comes from the pinned workflow env above.
+          # KERNEL_REVISION/KERNEL_FLAVOR come from the pinned workflow env.
+          test -n "$KERNEL_REVISION"
           test -n "$KERNEL_FLAVOR"
           ./build-kernel.sh
           ./build-intel-qat.sh
@@ -102,9 +109,9 @@ jobs:
         run: |
           set -euo pipefail
           kernel=$KERNEL_VERSION
-          flavor=$KERNEL_FLAVOR
-          image=$(find . -maxdepth 1 -type f -name "linux-image-${kernel}-${flavor}_*.deb" -print -quit)
-          perf=$(find . -maxdepth 1 -type f -name "linux-perf-${kernel}-${flavor}_*.deb" -print -quit)
+          release=${kernel}-${KERNEL_REVISION}-${KERNEL_FLAVOR}
+          image=$(find . -maxdepth 1 -type f -name "linux-image-${release}_*.deb" -print -quit)
+          perf=$(find . -maxdepth 1 -type f -name "linux-perf-${release}_*.deb" -print -quit)
           qat=$(find . -maxdepth 1 -type f -name 'vyos-intel-qat_*.deb' -print -quit)
           firmware=$(find . -maxdepth 1 -type f -name 'vyos-linux-firmware_*.deb' -print -quit)
           test -n "$image"
@@ -119,9 +126,9 @@ jobs:
           test -x perf-root/usr/bin/perf
           test -n "$(find kernel-root -type f -name 'nft_masq.ko*' -print -quit)"
           test -n "$(find qat-root -type f -name '*.ko*' -print -quit)"
-          test "$(dpkg-deb --field "$image" Package)" = "linux-image-${kernel}-${flavor}"
-          test "$(dpkg-deb --field "$image" Version)" = "${kernel}-1"
-          test "$(dpkg-deb --field "$perf" Package)" = "linux-perf-${kernel}-${flavor}"
+          test "$(dpkg-deb --field "$image" Package)" = "linux-image-${release}"
+          test "$(dpkg-deb --field "$image" Version)" = "${kernel}-${KERNEL_REVISION}"
+          test "$(dpkg-deb --field "$perf" Package)" = "linux-perf-${release}"
           test "$(dpkg-deb --field "$qat" Package)" = vyos-intel-qat
           test "$(dpkg-deb --field "$firmware" Package)" = vyos-linux-firmware
 
@@ -238,7 +245,7 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "VyOS rolling kernel $TAG" \
-            --notes "VyOS rolling kernel, Intel QAT driver, and selected firmware built by the repository's shell scripts. Pinned baseline: vyos-build ${{ env.VYOS_BUILD_SHA }}, kernel ${{ env.KERNEL_VERSION }}-${{ env.KERNEL_FLAVOR }}, linux-firmware ${{ env.LINUX_FIRMWARE_COMMIT }}. The SONiC Fullcone NAT path passed the QEMU network-namespace test." \
+            --notes "VyOS rolling kernel, Intel QAT driver, and selected firmware built by the repository's shell scripts. Pinned baseline: vyos-build ${{ env.VYOS_BUILD_SHA }}, kernel ${{ env.KERNEL_VERSION }}-${{ env.KERNEL_REVISION }}-${{ env.KERNEL_FLAVOR }}, linux-firmware ${{ env.LINUX_FIRMWARE_COMMIT }}. The SONiC Fullcone NAT path passed the QEMU network-namespace test." \
             --draft
           gh release upload "$TAG" release/*.deb --repo "$GITHUB_REPOSITORY"
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
